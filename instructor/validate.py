@@ -72,7 +72,8 @@ assert names(checker.split("Remove earlier reports", 1)[1].split("end", 1)[0]) =
 # if the course repository is missing).
 output = run(ROOT, "course-versions", 0, script="instructor/check_versions.jl")
 assert "All shared packages match" in output or "skipping" in output, output
-# The cross-check is a local, Git-ignored file; the solution README describes it.
+# The cross-check is a local, Git-ignored file; instructor/plans/reference-solution-notes.md
+# describes it.
 if (ROOT / "instructor/check_against_course.jl").is_file():
     output = run(ROOT, "course-cross-check", 0, script="instructor/check_against_course.jl")
     assert "course cross-check |    6      6" in output or "skipping" in output, output

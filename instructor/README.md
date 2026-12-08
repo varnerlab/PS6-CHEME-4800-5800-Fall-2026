@@ -19,8 +19,8 @@ they list the ideas expected in the answers.
   [questions](../responses.md).
 - Inspect the reference reports in [reference/](reference/):
   [memory.png](reference/memory.png) and the CSV tables.
-- The local, Git-ignored [reference solution](../solution/README.md) contains
-  completed code, sample written responses, and the parameter tuning record.
+- The [reference solution](../solution/README.md) contains completed code and
+  model written responses.
 - [The student ZIP](artifacts/PS6-CHEME-4800-5800-Fall-2026-student.zip)
   contains starter code and data, with no instructor files, outputs, or solutions.
 
@@ -66,7 +66,7 @@ python3 instructor/build_student_package.py
 The validator first runs [check_versions.jl](check_versions.jl), which checks
 that every package shared with the course environment has the course version; it
 skips if the course repository is not next to this one. It also runs the local,
-Git-ignored checks that the solution README describes, when they are present. The
+Git-ignored course cross-check, when it is present. The
 validator then runs [test_supplied.jl](test_supplied.jl), separate from student
 scores, once without and once with `--solution`. It checks the loader (the fields
 of `memory.toml`, the kinetic limits and time constants, the weights from `dG`,
@@ -85,10 +85,75 @@ the student package.
 
 ## Reference results
 
-The reference numbers are in the Git-ignored
-[reference answers](../solution/responses.md) and
-[solution README](../solution/README.md). They are the numbers students report,
-so they stay off GitHub until the reference solution is released.
+Every correct submission gives these numbers. The model answers are in
+[solution/responses.md](../solution/responses.md).
+
+| Result | Value | File |
+|---|---|---|
+| Protein Y at the low, middle, and high steady states | 11.23, 95.16, and 1900.55 nmol/gDW; largest real parts of the eigenvalues −0.0298, 0.0336, and −0.0310 per min | `steady-states.csv` |
+| Protein Y at 120 and 900 min, 60-min pulse of 5 µM | memory motif 141.0 and 1900.5 nmol/gDW; loop cut 94.2 and 11.1 nmol/gDW | `memory.csv` |
+| Protein Y at 900 min, 10-min pulse of 5 µM | 11.23 nmol/gDW (forgotten) | `memory.csv` |
+| Shortest remembered pulse at 2, 5, 10, 20, and 50 µM | 190, 40, 26, 22, and 20 min | `pulse-threshold.csv` |
+
+For grading question 1: with no inducer, the control variable of gene Y is 0.005
+at the low state, 0.12 at the end of the 60-min pulse (protein Z at 141.0
+nmol/gDW), and 0.91 at the high state. For grading question 2: each shortest
+remembered pulse ends with protein Y below the middle state (74 to 92 nmol/gDW),
+and protein Y crosses the middle state 8 to 12 min after the pulse ends. A pulse
+one minute shorter never reaches the middle state. The fraction of protein X
+bound to the inducer is I/(K_I + I) with `K_I` = 10 µM: 1/6 at 2 µM up to 5/6 at
+50 µM.
+
+### Parameter tuning (November 21, 2026)
+
+Fixed: the course cell, RNA polymerase, ribosome, and gene values (one copy per cell, 1000 nt,
+330 aa), the mRNA half-life (5 min), the protein half-life (35 min), the doubling time (60 min),
+`temperature = 310.15`, gene X with one state (RNA polymerase alone, dG = −5.94 kJ/mol), the leak
+(dG = 13.66), the partner state (dG = −5.94, n = 3), and K_I = 10 µM with n_I = 1. The search
+(the Git-ignored `instructor/tune_parameters.jl --solution`) varied the X-bound state's dG (3–9
+kJ/mol), K(X) (200–1000 nmol/gDW), n(X) (1, 2), and the partner K (300–800 nmol/gDW). Thresholds
+are the shortest whole-minute pulse that leaves protein Y above the middle steady state at 900
+min; d* is the real-valued threshold, and the margin is its distance from the nearest whole
+minute.
+
+| dG(X-bound) | K(X) | n(X) | K(partner) | steady states p_Y | shortest at 2, 5, 10, 20, 50 µM | smallest margin (min) |
+|---|---|---|---|---|---|---|
+| 4.00 | 800 | 2 | 800 | 11.15, 152.5, 1893 | 188, 40, 26, 22, 20 | 0.175 |
+| **5.50** | **800** | **2** | **600** | **11.23, 95.16, 1900.5** | **190, 40, 26, 22, 20** | **0.168** |
+| 7.00 | 600 | 2 | 500 | 11.35, 70.19, 1903 | 109, 36, 26, 23, 22 | 0.157 |
+| 6.00 | 600 | 2 | 600 | 11.23, 95.16, 1900.5 | 110, 36, 26, 23, 22 | 0.140 |
+
+Chosen (bold): X-bound dG = 5.50 kJ/mol (W ≈ 0.12), K(X) = 800 nmol/gDW, n(X) = 2, partner K =
+600 nmol/gDW. The 5 µM threshold (40 min; d* = 39.52) sits between the 10-min pulse (forgotten)
+and the 60-min pulse (remembered); the 2 µM threshold (190 min) is almost ten times the 50 µM
+threshold (20 min).
+
+## Releasing the reference solution
+
+The reference solution stayed untracked until the initial submission deadline
+(December 5, 2026) passed. It is now tracked in `solution/`; `.gitattributes`
+still keeps it out of the student source archive. The instructor notes that used
+to be in the solution README (the model rebuild and the course cross-check) are
+in the Git-ignored `instructor/plans/reference-solution-notes.md`.
+
+The [Solution release Action](../.github/workflows/solution-release.yml) runs
+[build_solution_release.py](build_solution_release.py), which builds
+`PS6-CHEME-4800-5800-Fall-2026-solution.zip`, extracts it, installs its Julia
+environment, and runs both test scripts and the submission checker on its
+contents. The ZIP puts the reference `Compute.jl` in `src/`, the model answers in
+`responses.md`, and the original starter in `starter/`. Its README comes from
+[solution-README.md](solution-README.md). The Action attaches the ZIP and its
+SHA-256 checksum to a new **draft** release whose notes come from
+[solution-release-notes.md](solution-release-notes.md).
+
+The Action runs when changes to `solution/`, the workflow, the builder, or the
+solution release text are pushed to `main`. Its tag is
+`ps6-cheme-4800-5800-2026-solutions.N`, where `N` is the workflow run number;
+**Actions → Solution release → Run workflow** accepts an explicit new tag. An
+existing tag is never overwritten. Review the draft linked in the run summary and
+publish it. To build the same ZIP locally, run
+`python3 instructor/build_solution_release.py`; the tested ZIP and checksum are
+written to the ignored `dist/` directory.
 
 ## Modeling choices
 
@@ -109,8 +174,8 @@ so they stay off GitHub until the reference solution is released.
   the course values. The protein half-life is 35 min, for a growing cell; the course's
   70 h is a cell-free value. The X-bound state's
   `dG`, K(X), n(X), and the partner K were tuned with the Git-ignored
-  `instructor/tune_parameters.jl`; the tuning record is in the solution README,
-  because it gives the answers.
+  `instructor/tune_parameters.jl`; the tuning record is in
+  [Reference results](#reference-results).
 - **Solver.** `simulate` uses `Tsit5` with `reltol = 1e-8`, `abstol = 1e-12`,
   `saveat = 1.0`, and `tstops` at the pulse edges inside the run. The tests compare
   with stored values at `rtol = 1e-6`. Checked by hand: a `simulate` without
@@ -135,5 +200,5 @@ validation and build scripts. The builder refuses a release package with dates
 still marked to be announced. It uses an explicit allowlist and checks that the
 three starter errors remain in `src/Compute.jl`.
 
-The reference code, sample answers, and generated reference outputs are kept
+The reference code, model answers, and generated reference outputs are kept
 outside the student archive.
